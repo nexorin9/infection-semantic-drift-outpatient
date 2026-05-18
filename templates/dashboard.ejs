@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>门诊主诉语义漂移院感先行预警系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #00d4ff;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+    .header p {
+      color: #888;
+      font-size: 14px;
+    }
+    .dashboard {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .stat-card h3 {
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .stat-card .value {
+      font-size: 32px;
+      font-weight: bold;
+    }
+    .stat-card .value.critical { color: #ff4757; }
+    .stat-card .value.warning { color: #ffa502; }
+    .stat-card .value.normal { color: #2ed573; }
+    .stat-card .sub {
+      font-size: 12px;
+      color: #666;
+      margin-top: 5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .header h1 { font-size: 22px; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .stat-card .value { font-size: 24px; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      .header h1 { font-size: 18px; }
+      .header p { font-size: 12px; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .stat-card { padding: 12px; }
+      .stat-card .value { font-size: 20px; }
+      .card { padding: 12px; }
+      .heatmap { grid-template-columns: 80px repeat(7, 1fr); min-width: 400px; }
+      .heatmap-cell { height: 32px; font-size: 9px; }
+      .heatmap-row-label { font-size: 10px; padding: 6px; }
+      .chart-container { height: 200px; }
+      .refresh-btn { width: 100%; }
+    }
+    @media (max-width: 480px) {
+      .stats-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .stat-card h3 { font-size: 10px; }
+      .stat-card .value { font-size: 18px; }
+      .card h2 { font-size: 14px; }
+      .alerts-list { max-height: 200px; }
+      .alert-item { padding: 8px; }
+      .word-item { padding: 4px 8px; }
+    }
+    .card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card h2 {
+      font-size: 16px;
+      color: #fff;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h2 .icon {
+      font-size: 20px;
+    }
+    .heatmap-container {
+      overflow-x: auto;
+    }
+    .heatmap {
+      display: grid;
+      grid-template-columns: 120px repeat(7, 1fr);
+      gap: 4px;
+      min-width: 600px;
+    }
+    .heatmap-header {
+      font-size: 11px;
+      color: #888;
+      text-align: center;
+      padding: 8px 4px;
+    }
+    .heatmap-row-label {
+      font-size: 12px;
+      color: #e0e0e0;
+      display: flex;
+      align-items: center;
+      padding: 8px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+    }
+    .heatmap-cell {
+      height: 40px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .heatmap-cell:hover {
+      transform: scale(1.1);
+    }
+    .heatmap-cell.normal { background: #2ed573; color: #1a1a2e; }
+    .heatmap-cell.warning { background: #ffa502; color: #1a1a2e; }
+    .heatmap-cell.critical { background: #ff4757; color: #fff; }
+    .chart-container {
+      height: 250px;
+    }
+    .alerts-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border-left: 3px solid;
+    }
+    .alert-item.critical { border-left-color: #ff4757; }
+    .alert-item.warning { border-left-color: #ffa502; }
+    .alert-item.info { border-left-color: #00d4ff; }
+    .alert-badge {
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .alert-badge.critical { background: #ff4757; color: #fff; }
+    .alert-badge.warning { background: #ffa502; color: #1a1a2e; }
+    .alert-badge.info { background: #00d4ff; color: #1a1a2e; }
+    .alert-content {
+      flex: 1;
+    }
+    .alert-dept {
+      font-weight: bold;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+    .alert-msg {
+      font-size: 12px;
+      color: #888;
+    }
+    .alert-time {
+      font-size: 11px;
+      color: #666;
+    }
+    .word-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      padding: 10px;
+    }
+    .word-item {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .word-item:hover {
+      transform: scale(1.1);
+    }
+    .word-item.high { background: rgba(255,71,87,0.3); color: #ff4757; border: 1px solid #ff4757; }
+    .word-item.medium { background: rgba(255,165,2,0.3); color: #ffa502; border: 1px solid #ffa502; }
+    .word-item.low { background: rgba(46,213,115,0.3); color: #2ed573; border: 1px solid #2ed573; }
+    .refresh-btn {
+      background: #00d4ff;
+      color: #1a1a2e;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    .refresh-btn:hover {
+      background: #00b8d4;
+    }
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #888;
+    }
+    .no-data {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+    .legend-dot.normal { background: #2ed573; }
+    .legend-dot.warning { background: #ffa502; }
+    .legend-dot.critical { background: #ff4757; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🏥 门诊主诉语义漂移院感先行预警系统</h1>
+    <p>基于 Jensen-Shannon Divergence 与 EWMA 控制图的院感早期预警平台</p>
+  </div>
+
+  <div class="dashboard">
+    <button class="refresh-btn" onclick="loadData()">🔄 刷新数据</button>
+
+    <!-- Stats Overview -->
+    <div class="stats-row" id="stats">
+      <div class="stat-card">
+        <h3>监测科室</h3>
+        <div class="value" id="dept-count">-</div>
+        <div class="sub">实时监控中</div>
+      </div>
+      <div class="stat-card">
+        <h3>当前告警</h3>
+        <div class="value" id="alert-count">-</div>
+        <div class="sub">本轮分析</div>
+      </div>
+      <div class="stat-card">
+        <h3>危重告警</h3>
+        <div class="value critical" id="critical-count">-</div>
+        <div class="sub">需立即关注</div>
+      </div>
+      <div class="stat-card">
+        <h3>漂移科室</h3>
+        <div class="value warning" id="drift-count">-</div>
+        <div class="sub">检测到异常</div>
+      </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="grid">
+      <!-- Heatmap -->
+      <div class="card">
+        <h2><span class="icon">📊</span> 科室漂移热力图</h2>
+        <div class="heatmap-container" id="heatmap-container">
+          <div class="loading">加载中...</div>
+        </div>
+      </div>
+
+      <!-- EWMA Chart -->
+      <div class="card">
+        <h2><span class="icon">📈</span> EWMA 控制图时序</h2>
+        <div class="chart-container">
+          <canvas id="ewmaChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alerts & Word Cloud -->
+    <div class="grid">
+      <!-- Alert List -->
+      <div class="card">
+        <h2><span class="icon">🚨</span> 实时告警</h2>
+        <div class="alerts-list" id="alerts-list">
+          <div class="loading">加载中...</div>
+        </div>
+      </div>
+
+      <!-- Word Cloud -->
+      <div class="card">
+        <h2><span class="icon">☁️</span> 漂移词汇云</h2>
+        <div class="word-cloud" id="word-cloud">
+          <div class="loading">加载中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ewmaChart = null;
+    let refreshInterval = null;
+
+    function updateRefreshInterval() {
+      // Check window width to adjust refresh rate on mobile
+      const isMobile = window.innerWidth <= 600;
+      if (refreshInterval) {
+        clearInterval(refreshInterval);
+      }
+      // On mobile, refresh less frequently to save battery
+      refreshInterval = setInterval(loadData, isMobile ? 60000 : 30000);
+    }
+
+    async function loadData() {
+      try {
+        const response = await fetch('/api/alerts');
+        const result = await response.json();
+
+        if (!result.success || !result.alerts || result.alerts.length === 0) {
+          showNoData();
+          return;
+        }
+
+        updateStats(result.alerts);
+        renderHeatmap(result.alerts);
+        renderEwmaChart(result.alerts);
+        renderAlerts(result.alerts);
+        renderWordCloud(result.alerts);
+      } catch (error) {
+        console.error('Failed to load data:', error);
+        showNoData();
+      }
+    }
+
+    function showNoData() {
+      document.getElementById('dept-count').textContent = '0';
+      document.getElementById('alert-count').textContent = '0';
+      document.getElementById('critical-count').textContent = '0';
+      document.getElementById('drift-count').textContent = '0';
+      document.getElementById('heatmap-container').innerHTML = '<div class="no-data">暂无数据，请先运行分析引擎</div>';
+      document.getElementById('alerts-list').innerHTML = '<div class="no-data">暂无告警</div>';
+      document.getElementById('word-cloud').innerHTML = '<div class="no-data">暂无词汇数据</div>';
+    }
+
+    function updateStats(alerts) {
+      const uniqueDepts = new Set(alerts.map(a => a.department));
+      const criticalCount = alerts.filter(a => a.level === 'CRITICAL').length;
+
+      document.getElementById('dept-count').textContent = uniqueDepts.size;
+      document.getElementById('alert-count').textContent = alerts.length;
+      document.getElementById('critical-count').textContent = criticalCount;
+      document.getElementById('drift-count').textContent = uniqueDepts.size;
+    }
+
+    function renderHeatmap(alerts) {
+      const container = document.getElementById('heatmap-container');
+      const days = ['Day-7', 'Day-6', 'Day-5', 'Day-4', 'Day-3', 'Day-2', 'Day-1'];
+
+      // Group alerts by department
+      const deptData = {};
+      alerts.forEach(alert => {
+        if (!deptData[alert.department]) {
+          deptData[alert.department] = [];
+        }
+        deptData[alert.department].push(alert);
+      });
+
+      // Create heatmap HTML
+      let html = '<div class="heatmap">';
+      html += '<div class="heatmap-header"></div>';
+      days.forEach(day => {
+        html += `<div class="heatmap-header">${day}</div>`;
+      });
+
+      Object.keys(deptData).forEach(dept => {
+        html += `<div class="heatmap-row-label">${dept}</div>`;
+        days.forEach((day, idx) => {
+          const alert = deptData[dept][idx] || deptData[dept][0];
+          const level = alert ? alert.level.toLowerCase() : 'normal';
+          const score = alert ? (alert.drift_score * 100).toFixed(1) : '0';
+          html += `<div class="heatmap-cell ${level}" title="${dept}: ${score}%">${score}</div>`;
+        });
+      });
+
+      html += '</div>';
+      html += '<div class="legend"><span class="legend-item"><span class="legend-dot normal"></span>正常</span><span class="legend-item"><span class="legend-dot warning"></span>警告</span><span class="legend-item"><span class="legend-dot critical"></span>危重</span></div>';
+
+      container.innerHTML = html;
+    }
+
+    function renderEwmaChart(alerts) {
+      const ctx = document.getElementById('ewmaChart').getContext('2d');
+
+      // Group by department
+      const depts = [...new Set(alerts.map(a => a.department))];
+      const colors = ['#00d4ff', '#ff4757', '#ffa502', '#2ed573', '#a55eea', '#ff6b81', '#1e90ff', '#7bed9f'];
+
+      const datasets = depts.map((dept, idx) => {
+        const deptAlerts = alerts.filter(a => a.department === dept);
+        return {
+          label: dept,
+          data: deptAlerts.map((a, i) => ({ x: i, y: (a.drift_score || 0) * 100 })),
+          borderColor: colors[idx % colors.length],
+          backgroundColor: colors[idx % colors.length] + '20',
+          tension: 0.4,
+          fill: false
+        };
+      });
+
+      if (ewmaChart) {
+        ewmaChart.destroy();
+      }
+
+      ewmaChart = new Chart(ctx, {
+        type: 'line',
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 50,
+              title: { display: true, text: '漂移分数 (%)' },
+              grid: { color: 'rgba(255,255,255,0.1)' },
+              ticks: { color: '#888' }
+            },
+            x: {
+              title: { display: true, text: '时间序列' },
+              grid: { color: 'rgba(255,255,255,0.1)' },
+              ticks: { color: '#888' }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: '#e0e0e0' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAlerts(alerts) {
+      const container = document.getElementById('alerts-list');
+
+      if (!alerts || alerts.length === 0) {
+        container.innerHTML = '<div class="no-data">暂无告警</div>';
+        return;
+      }
+
+      let html = '';
+      alerts.forEach(alert => {
+        const level = alert.level.toLowerCase();
+        const score = (alert.drift_score * 100).toFixed(1);
+        html += `
+          <div class="alert-item ${level}">
+            <span class="alert-badge ${level}">${alert.level}</span>
+            <div class="alert-content">
+              <div class="alert-dept">${alert.department}</div>
+              <div class="alert-msg">漂移分数: ${score}% | ${alert.message || ''}</div>
+            </div>
+            <span class="alert-time">${alert.timestamp || ''}</span>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderWordCloud(alerts) {
+      const container = document.getElementById('word-cloud');
+
+      // Aggregate drift words
+      const wordMap = {};
+      alerts.forEach(alert => {
+        if (alert.drift_words) {
+          alert.drift_words.forEach(([word, score]) => {
+            if (!wordMap[word] || wordMap[word] < score) {
+              wordMap[word] = score;
+            }
+          });
+        }
+      });
+
+      if (Object.keys(wordMap).length === 0) {
+        container.innerHTML = '<div class="no-data">暂无词汇数据</div>';
+        return;
+      }
+
+      // Sort by score
+      const sorted = Object.entries(wordMap).sort((a, b) => b[1] - a[1]).slice(0, 30);
+
+      let html = '';
+      sorted.forEach(([word, score]) => {
+        const level = score > 0.03 ? 'high' : (score > 0.02 ? 'medium' : 'low');
+        const size = 12 + (score * 200);
+        html += `<span class="word-item ${level}" style="font-size: ${size}px" title="${word}: ${score.toFixed(3)}">${word}</span>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // Load data on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      updateRefreshInterval();
+    });
+
+    // Adjust refresh interval on resize
+    window.addEventListener('resize', updateRefreshInterval);
+  </script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+# =====================================================
+# 门诊主诉语义漂移院感先行预警系统 - 配置文件
+# =====================================================
+# 配置说明：
+#   1. 复制此文件为 config.yaml 后修改实际路径
+#   2. 支持热更新：修改后程序会自动重新加载
+# =====================================================
+
+# 数据源配置
+data:
+  # 门诊主诉数据 CSV 路径
+  outpatient_complaints: "data/outpatient_chief_complaints.csv"
+  # 院感标签数据 CSV 路径
+  infection_labels: "data/infection_labels.csv"
+
+# 科室配置
+departments:
+  - "呼吸内科"
+  - "消化内科"
+  - "心内科"
+  - "神经内科"
+  - "儿科"
+  - "感染科"
+  - "急诊科"
+  - "门诊部"
+
+# 滑动窗口参数
+window:
+  # 历史基线窗口大小（天数）
+  baseline_days: 7
+  # 当前检测窗口大小（天数）
+  current_days: 3
+
+# EWMA 控制图参数
+ewma:
+  # 平滑系数 (0 < lambda <= 1)，值越大对近期越敏感
+  lambda_: 0.3
+  # 控制限倍数 (通常 2.5 或 3.0)
+  sigma: 2.5
+
+# 告警阈值
+alert:
+  # INFO 级别阈值（JS-divergence 分数）
+  info_threshold: 0.05
+  # WARNING 级别阈值
+  warning_threshold: 0.10
+  # CRITICAL 级别阈值
+  critical_threshold: 0.20
+  # 告警去重时间窗口（分钟）
+  dedup_window_minutes: 5
+
+# NLP 引擎配置
+nlp:
+  # 医学术语词典路径
+  medical_dict: "data/medical_terms.txt"
+  # TF-IDF 最大特征数
+  max_features: 5000
+
+# 日志配置
+logging:
+  level: "INFO"
+  directory: "logs"
+  max_files: 10

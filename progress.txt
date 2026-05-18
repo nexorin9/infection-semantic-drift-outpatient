@@ -1,0 +1,82 @@
+
+---
+
+### Task 6: NLP引擎实现（中文分词+TF-IDF向量化） ✅
+
+**完成时间**：2026-05-19 04:xx
+
+**已完成的 steps**：
+- NLP引擎已实现（src/nlp_engine.py）
+- 支持 jieba 中文分词
+- 支持 TF-IDF 向量化
+- 支持滑动窗口词频分布计算
+- 支持词频归一化
+- 测试用例 18 个全部通过
+
+**产物**：
+- infection-semantic-drift-outpatient/
+  - tests/test_nlp_engine.py（18个测试用例）
+  - src/nlp_engine.py（已完成）
+
+**测试结果**：
+- ✅ 18 passed, 5 warnings（jieba 和 sklearn warnings）
+- 覆盖：初始化、分词、TF-IDF、词频分布、高频词等
+
+---
+
+### Task 7: JS-divergence漂移检测引擎实现
+
+**状态**：待开始
+
+**描述**：实现 src/js_divergence.py：计算两个词频分布之间的 Jensen-Shannon divergence，实现滑动窗口比较（当前窗口 vs 历史基线），输出漂移分数和方向。
+
+---
+
+### Task 20: 集成测试：端到端流程验证 ✅
+
+**完成时间**：2026-05-19 05:xx
+
+**已完成的 steps**：
+- 创建 tests/test_integration.py（8个测试用例）
+- 测试数据适配器集成（CSV读取、科室分组）
+- 测试NLP引擎集成（分词、TF-IDF）
+- 测试JS-divergence集成（漂移检测、漂移判断）
+- 测试EWMA引擎集成（控制图、异常检测）
+- 测试告警引擎集成（分级告警、去重、聚合）
+- 测试端到端工作流（数据→NLP→JS→EWMA→告警）
+- 测试输出格式（CLI报告）
+- 测试多科室并行监测
+
+**产物**：
+- infection-semantic-drift-outpatient/
+  - tests/test_integration.py（8个测试用例）
+
+**测试结果**：
+- ✅ 8 个测试用例全部通过
+- ✅ 全部 116 个测试用例通过（包含之前完成的单元测试）
+- 覆盖：数据读取、NLP分词、JS-divergence、EWMA控制图、告警引擎、CLI报告、多科室监测
+
+---
+
+### Task 23: Python引擎API封装 ✅
+
+**完成时间**：2026-05-19 05:xx
+
+**已完成的 steps**：
+- 创建 src/engine_api.py（EngineAPI 类，DriftAnalysisResult 类）
+- 实现 analyze_drift 接口（科室漂移分析）
+- 实现 get_ewma_status 接口（EWMA状态查询）
+- 实现 get_alerts 接口（告警列表查询）
+- 实现 to_json 方法（JSON格式输出）
+- 实现 create_engine 便捷函数
+- DriftAnalysisResult 测试通过
+- EngineAPI 方法完整性测试通过
+
+**产物**：
+- infection-semantic-drift-outpatient/src/engine_api.py
+
+**测试结果**：
+- ✅ DriftAnalysisResult.to_dict() 正常
+- ✅ EngineAPI 所有必需方法存在（initialize, fit_baseline, analyze_drift, get_ewma_status, get_alerts, to_json）
+- ✅ create_engine 函数可调用
+- ✅ JS-divergence 和 EWMA 引擎集成正常
